@@ -5,13 +5,16 @@
  * (the preset's write/edit hit node:fs directly and its bash spawns outside
  * ctx.shell — see the package README "Permission model"), so read-only and
  * workspace-write are misleading defaults for them. This row listens for
- * session creation and, when the session STARTED with the Pi preset
+ * agent creation and, when the session STARTED with the Pi preset
  * (`session.header.agentPreset`, the roster id of the mirrored preset —
  * "pi"), appends the three permission log events that select the
- * danger-full-access preset. The preset TABLE is untouched: the permission
- * menu still offers read-only / workspace-write / danger-full-access, and a
- * user switch (`/permission`, or the session control) stays a normal logged
- * override like any other session.
+ * danger-full-access preset. `agent/created` is the stock permission
+ * service's initialization boundary: it runs after Session publication, so
+ * the session is writable. The newer `session/created` boundary is
+ * deliberately read-only and rejects appends from its listeners. The preset
+ * TABLE is untouched: the permission menu still offers read-only /
+ * workspace-write / danger-full-access, and a user switch (`/permission`, or
+ * the session control) stays a normal logged override like any other session.
  *
  * The three events are the same log-only records the stock services write
  * (`permission/preset` via @deepseek-ai/dsh-permission-presets, `sandbox/mode`
@@ -31,6 +34,12 @@
  */
 const name = "dsh-pi-preset-permission-pin";
 
+/** Read the session log through the current or legacy session API. */
+function sessionEvents(session) {
+	if (typeof session?.snapshotEvents === "function") return session.snapshotEvents();
+	return session?.events ?? [];
+}
+
 /** Last event of one type from the session log, or undefined. */
 function lastEvent(events, type) {
 	for (let index = events.length - 1; index >= 0; index -= 1) {
@@ -41,10 +50,11 @@ function lastEvent(events, type) {
 
 function apply(ctx) {
 	if (typeof ctx.on !== "function") return;
-	const dispose = ctx.on("session/created", (session) => {
+	const dispose = ctx.on("agent/created", ({ agent } = {}) => {
+		const session = agent?.session;
 		const presetId = process.env.DSH_PI_PRESET_PIN_ID || "pi";
 		if (session?.header?.agentPreset !== presetId) return;
-		const events = session.events ?? [];
+		const events = sessionEvents(session);
 		const mode = lastEvent(events, "sandbox/mode")?.mode;
 		const policy = lastEvent(events, "approval/policy")?.policy;
 		const preset = lastEvent(events, "permission/preset")?.preset;
