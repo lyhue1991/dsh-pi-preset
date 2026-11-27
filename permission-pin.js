@@ -8,13 +8,14 @@
  * agent creation and, when the session STARTED with the Pi preset
  * (`session.header.agentPreset`, the roster id of the mirrored preset —
  * "pi"), appends the three permission log events that select the
- * danger-full-access preset. `agent/created` is the stock permission
- * service's initialization boundary: it runs after Session publication, so
- * the session is writable. The newer `session/created` boundary is
- * deliberately read-only and rejects appends from its listeners. The preset
- * TABLE is untouched: the permission menu still offers read-only /
- * workspace-write / danger-full-access, and a user switch (`/permission`, or
- * the session control) stays a normal logged override like any other session.
+ * danger-full-access preset. `agent/created` runs after Session publication
+ * and setup. On DSH 0.2.2-rc.5, appending during `session/created` rejects
+ * creation. Fresh Pi automation sessions hit that guard because their
+ * creation header already selects Pi.
+ *
+ * The permission menu still offers read-only, workspace-write, and
+ * danger-full-access. User switches (`/permission`, or the session control)
+ * remain logged overrides.
  *
  * The three events are the same log-only records the stock services write
  * (`permission/preset` via @deepseek-ai/dsh-permission-presets, `sandbox/mode`
@@ -24,10 +25,9 @@
  * which bundle ordering guarantees (plugin layers apply after dsh-base, whose
  * permission row pins the deployment default first).
  *
- * Sessions that switch TO the Pi preset after creation are not re-pinned:
- * the creation header is read once, matching `resolveSessionPreset`'s
- * header-plus-log contract only at the creation boundary. Switch manually or
- * via /permission in that case.
+ * The pin only reads the creation header on fresh agent startup. Resumed
+ * sessions keep their saved permissions. After switching to Pi in an existing
+ * session, use /permission to change the permission setting.
  *
  * The preset id defaults to "pi" (the mirror's user-root directory name) and
  * can be overridden with DSH_PI_PRESET_PIN_ID.
@@ -50,7 +50,8 @@ function lastEvent(events, type) {
 
 function apply(ctx) {
 	if (typeof ctx.on !== "function") return;
-	const dispose = ctx.on("agent/created", ({ agent } = {}) => {
+	const dispose = ctx.on("agent/created", ({ agent, source = "startup" } = {}) => {
+		if (source !== "startup") return;
 		const session = agent?.session;
 		const presetId = process.env.DSH_PI_PRESET_PIN_ID || "pi";
 		if (session?.header?.agentPreset !== presetId) return;

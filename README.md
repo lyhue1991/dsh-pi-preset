@@ -79,7 +79,9 @@ The only hard boundary is OS process permissions: the tools can touch exactly wh
 
 ### Default permission for Pi sessions
 
-Because the narrower presets are no-ops here, the bundle ships a second host row (`permission-pin.js`, id `dsh-pi-preset-permission-pin`) that defaults new sessions STARTED with the Pi preset to **Full access**: on `agent/created` (after the newer host's read-only `session/created` phase completes), when `session.header.agentPreset` is `pi` (override with `DSH_PI_PRESET_PIN_ID`), it appends the same three log events the stock services write — `permission/preset: danger-full-access`, `sandbox/mode: danger-full-access`, `approval/policy: never` — after the base layer's own pin, so its values win the fold. The preset table is untouched: the permission menu still offers all three levels and any manual switch remains a normal logged override. Sessions that switch to the Pi preset after creation are not re-pinned; disable the row via the usual patch `disabled: true` if you want the deployment default instead.
+Because the narrower presets are no-ops here, the `dsh-pi-preset-permission-pin` host row defaults new sessions to **Full access** when their creation header selects `pi`. Set `DSH_PI_PRESET_PIN_ID` to match a different preset ID. The row runs on `agent/created` after setup and the read-only `session/created` dispatch in DSH 0.2.2-rc.5. It writes `permission/preset: danger-full-access`, `sandbox/mode: danger-full-access`, and `approval/policy: never` after the base layer's own pin and skips any value already in effect.
+
+The permission menu offers all three levels, and resumed sessions keep any saved manual overrides. Use `/permission` to change the setting after switching an existing session to Pi. To use the deployment default, disable the row with `disabled: true` in the profile patch.
 
 ## Notes and boundaries
 
